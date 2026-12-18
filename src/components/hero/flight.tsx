@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { event } from "@/data/event";
+import { dropper, SERVICES } from "./air-drop";
 import { heroPose, planeScale, towPose } from "./flight-path";
 import { planeLight } from "./plane-light";
 import { TAIL, WING_TIPS } from "./plane-mesh";
@@ -11,6 +12,8 @@ const TOW_SECONDS = 3.6;
 const HERO_SECONDS = 5.4;
 const REST_SECONDS = 14;
 const TRAIL_POINTS = 46;
+/** Where across the screen (0 to 1) the plane releases each crate, so they always fall in view. */
+const DROP_X = [0.44, 0.58, 0.72, 0.86];
 
 const introPending = () => document.documentElement.dataset.intro === "play";
 
@@ -23,7 +26,7 @@ function endIntro() {
   }
 }
 
-/** The plane: tows the banner in the intro, then flies past the title and into the cloud. */
+/** The plane: tows the banner in the intro, then crosses the hero dropping AWS crates. Always left to right. */
 export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | null> }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const skipRef = useRef<() => void>(() => {});
@@ -45,6 +48,10 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
     let phase: "wait" | "tow" | "hero" | "rest" = "wait";
     let clock = 0;
     let aspect = 1;
+    let width = 1;
+    let height = 1;
+    let dropped = 0;
+    let firstService = 0;
     let bannerRatio = 8;
     let raf = 0;
     let last = 0;
@@ -56,6 +63,8 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
       phase = next;
       clock = 0;
       trails = [[], []];
+      dropped = 0;
+      firstService = Math.floor(Math.random() * SERVICES.length);
       if (next === "hero" && introPending()) endIntro();
       setPlaying(next === "tow");
     };
@@ -72,6 +81,15 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
       planeLight.strength = strength;
     };
 
+    /** Where a point in the plane's world sits on screen, in pixels. */
+    const toPixels = (pose: Pose): [number, number] => {
+      const w = depthScale(pose.position[2]);
+      return [
+        ((pose.position[0] / w / aspect + 1) / 2) * width,
+        ((1 - pose.position[1] / w) / 2) * height,
+      ];
+    };
+
     const drawTow = () => {
       const scale = planeScale(aspect);
       const bannerHeight = Math.min(0.36, 0.17 + aspect * 0.13);
@@ -79,12 +97,12 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
       const rope = scale * 0.85;
       const pose = towPose(clock / TOW_SECONDS, aspect, rope + bannerLength);
       const tail = toWorld(pose, TAIL);
-      const origin: Vec3 = [tail[0] + rope, pose.position[1] - 0.02, 0];
+      const origin: Vec3 = [tail[0] - rope, pose.position[1] - 0.02, 0]; // The tow bar.
 
       plane.plane(pose);
       plane.propeller(pose);
       for (const side of [0.5, -0.5]) {
-        const end: Vec3 = [origin[0] + 0.005, origin[1] + side * bannerHeight, 0];
+        const end: Vec3 = [origin[0], origin[1] + side * bannerHeight, 0];
         const points = Array.from({ length: 9 }, (_, i): Vec3 => {
           const k = i / 8;
           const sag = Math.sin(k * Math.PI) * -0.012;
@@ -114,6 +132,22 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
       plane.propeller(pose);
       plane.flush();
       shine(pose, Math.min(1, t * 8, (1 - t) * 8));
+
+      const [x, y] = toPixels(pose);
+      while (dropped < DROP_X.length && x >= DROP_X[dropped] * width) {
+        const [nextX] = toPixels(heroPose(t + 0.01, aspect));
+        const planePx = (pose.scale * height) / 2;
+        dropper.listener?.({
+          service: SERVICES[(firstService + dropped) % SERVICES.length],
+          x,
+          y: y + planePx * 0.05,
+          vx: (nextX - x) / (0.01 * HERO_SECONDS),
+          vy: 0,
+          size: Math.min(76, Math.max(52, planePx * 0.36)),
+          floor: height * 0.8,
+        });
+        dropped++;
+      }
     };
 
     const tick = (now: number) => {
@@ -169,7 +203,9 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
     const sizeObserver = new ResizeObserver(() => {
       const box = host.getBoundingClientRect();
       if (!box.width || !box.height) return;
-      aspect = box.width / box.height;
+      width = box.width;
+      height = box.height;
+      aspect = width / height;
       plane.resize(box.width, box.height);
     });
     const viewObserver = new IntersectionObserver(([entry]) => {
