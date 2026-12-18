@@ -10,6 +10,7 @@ const smooth = (from: number, to: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+
 function Crate({ drop, onDone }: { drop: Drop; onDone: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const canopyRef = useRef<SVGSVGElement>(null);
