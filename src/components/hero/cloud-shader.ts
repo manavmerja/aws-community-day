@@ -3,22 +3,28 @@ attribute vec2 position;
 void main() { gl_Position = vec4(position, 0.0, 1.0); }
 `;
 
-/** Ray-marched cloud bank, lit from inside by a light that follows the pointer. */
+/**
+ * A moonlit cumulus bank, ray-marched from the side.
+ * Bright mint tops, shaded undersides and a green glow from below.
+ * The canvas is transparent above the cloud so the stars show through.
+ */
 export const FRAGMENT = `
 precision highp float;
 
 uniform vec2 uResolution;
 uniform float uTime;
-uniform vec2 uLight;    // Pointer light, in view space.
-uniform float uPower;   // 0 to 1 as the light switches on.
-uniform float uLevel;   // Height of the cloud tops.
-uniform float uFrame;
+uniform float uSurface; // Height of the cloud top, from -1 (bottom) to 1 (top).
+uniform float uFade;    // 0 to 1 as the cloud appears.
 uniform sampler2D uNoise;
 
-const int STEPS = 56;
-const vec3 NIGHT = vec3(0.0275, 0.0275, 0.051);
-const vec3 GREEN = vec3(0.0, 0.90, 0.40);
-const vec3 TEAL = vec3(0.0, 0.72, 0.62);
+const int STEPS = 48;
+const float DEPTH = 2.4;
+
+const vec3 MOON = vec3(0.36, 1.0, 0.62) * 2.0;
+const vec3 SKY_TOP = vec3(0.10, 0.31, 0.235);
+const vec3 SKY_DEEP = vec3(0.012, 0.05, 0.04);
+const vec3 GREEN = vec3(0.0, 0.92, 0.42);
+const vec3 LIGHT_DIR = vec3(-0.32, 0.82, -0.48);
 
 // Smooth 3D noise from one 2D texture read: both z slices are packed in r and g.
 float noise(vec3 x) {
@@ -30,85 +36,85 @@ float noise(vec3 x) {
   return mix(rg.x, rg.y, f.z);
 }
 
-float shape(vec3 p) {
-  float swell = noise(vec3(p.x * 0.55 + 4.0, p.z * 0.5, uTime * 0.025)) - 0.5;
-  // On wide screens the bank climbs to the right, away from the title.
-  float wide = smoothstep(1.0, 1.5, uResolution.x / uResolution.y);
-  float top = uLevel + swell * 1.25 + p.x * p.x * 0.04 + p.x * 0.2 * wide;
-  return (top - p.y) * 1.75;
-}
-
-// Rounded lumps with sharp creases, like a cumulus cloud.
+// Rounded lumps with creases between them, like the head of a cauliflower.
 float puff(vec3 p) {
   return abs(noise(p) * 2.0 - 1.0);
 }
 
-float densityLow(vec3 p) {
-  vec3 q = p * 1.15 + vec3(uTime * 0.05, -uTime * 0.018, uTime * 0.03);
-  float n = noise(q * 0.8) * 0.62 + puff(q * 1.5 + 3.1) * 0.38;
-  return clamp((shape(p) + (n - 0.46) * 2.9) * 1.35, 0.0, 1.0);
+// The skyline: wide swells with smaller domes on top.
+float topAt(vec2 xz) {
+  float big = noise(vec3(xz.x * 0.7 + uTime * 0.02, 3.7, xz.y * 0.55)) - 0.5;
+  float mid = puff(vec3(xz.x * 1.8 - uTime * 0.03, 8.1, xz.y * 1.3)) - 0.5;
+  return uSurface + big * 0.3 + mid * 0.16;
 }
 
-float density(vec3 p) {
-  vec3 q = p * 1.15 + vec3(uTime * 0.05, -uTime * 0.018, uTime * 0.03);
-  float n = noise(q * 0.8) * 0.62 + puff(q * 1.5 + 3.1) * 0.38;
-  n += (puff(q * 3.3 + 7.7) - 0.4) * 0.19 + (noise(q * 7.1 + 1.3) - 0.5) * 0.11;
-  return clamp((shape(p) + (n - 0.46) * 2.9) * 1.35, 0.0, 1.0);
+float density(vec3 p, bool detail, out float top) {
+  top = topAt(p.xz);
+  float inside = (top - p.y) * 4.4;
+  vec3 q = p * vec3(1.55, 1.9, 1.55) + vec3(uTime * 0.04, 0.0, uTime * 0.025);
+  float n = noise(q) * 0.55 + puff(q * 2.1 + 3.1) * 0.45;
+  if (detail) n += (puff(q * 4.6 + 7.0) - 0.5) * 0.2 + (noise(q * 7.3 + 1.3) - 0.5) * 0.06;
+  return clamp(inside + (n - 0.5) * 2.9 - 0.1, 0.0, 1.0);
 }
 
-float glow(vec3 p, vec3 light, float falloff) {
-  vec3 d = light - p;
-  float dist2 = dot(d, d);
-  float shadow = densityLow(p + normalize(d) * 0.34);
-  return exp(-shadow * 2.1) / (1.0 + dist2 * falloff);
+float shade(vec3 p) {
+  float top;
+  return density(p, false, top);
 }
 
 void main() {
   vec2 uv = (gl_FragCoord.xy * 2.0 - uResolution) / uResolution.y;
-  vec3 ray = normalize(vec3(uv, 1.9));
+  float above = uv.y - uSurface;
 
-  vec3 lightA = vec3(uLight, 4.1);
-  vec3 lightB = vec3(sin(uTime * 0.13) * 3.2, uLevel - 0.15, 5.6);
+  // A faint green haze hangs just over the cloud tops.
+  float haze = 0.2 * exp(-max(above, 0.0) * 3.4);
 
-  // Animated dither hides the gaps between steps.
-  float jitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453 + uFrame * 0.618034);
-
-  float stepSize = 0.085;
-  float t = 2.5 + jitter * stepSize;
-  float through = 1.0;
   vec3 color = vec3(0.0);
+  float through = 1.0;
 
-  for (int i = 0; i < STEPS; i++) {
-    vec3 p = ray * t;
-    float d = shape(p) < -1.75 ? 0.0 : density(p); // Skip empty sky.
-    if (d > 0.01) {
-      float above = densityLow(p + vec3(0.12, 0.42, 0.18));
-      float rim = max(0.0, d - above);
+  if (above < 0.36) {
+    vec3 light = normalize(LIGHT_DIR);
+    float jitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+    // Narrow screens get more lumps across, so the cloud keeps its shape on phones.
+    float stretch = 1.0 + max(0.0, 1.0 - uResolution.x / uResolution.y) * 1.7;
+    float dz = DEPTH / float(STEPS);
+    float z = jitter * dz * 0.45;
 
-      vec3 lit = vec3(0.010, 0.020, 0.026);
-      lit += vec3(0.20, 0.38, 0.34) * rim * 0.5;
-      lit += GREEN * glow(p, lightA, 1.7) * 1.9 * uPower;
-      lit += TEAL * glow(p, lightB, 1.1) * 0.75 * uPower;
-      float core = glow(p, lightA, 9.0);
-      lit += vec3(0.55, 1.0, 0.78) * core * core * 1.7 * uPower;
+    for (int i = 0; i < STEPS; i++) {
+      vec3 p = vec3(uv.x * stretch, uv.y, z);
+      float top;
+      float d = density(p, true, top);
+      if (d > 0.012) {
+        // Light reaching this point through the cloud above and towards the moon.
+        float occlusion = shade(p + light * 0.07) + shade(p + light * 0.19) + shade(p + light * 0.4);
+        float lit = exp(-occlusion * 2.2);
+        float powder = 1.0 - exp(-d * 3.2);
+        float depth = clamp((top - p.y) / 0.5, 0.0, 1.0);
 
-      float alpha = 1.0 - exp(-d * stepSize * 7.5);
-      color += lit * alpha * through;
-      through *= 1.0 - alpha;
-      if (through < 0.02) break;
+        // Moonlight fades the deeper it goes into the cloud.
+        float reach = exp(-max(top - p.y, 0.0) * 3.2);
+        vec3 sun = MOON * lit * reach * (0.45 + 0.55 * powder);
+        vec3 sky = mix(SKY_TOP, SKY_DEEP, depth);
+        vec3 glow = GREEN * exp(-(p.y + 1.0) * 2.4) * 0.34;
+
+        float alpha = 1.0 - exp(-d * dz * 17.0);
+        color += (sun + sky + glow) * alpha * through;
+        through *= 1.0 - alpha;
+        if (through < 0.02) break;
+      }
+      z += dz;
     }
-    t += stepSize * (1.0 + float(i) * 0.012);
   }
 
-  // Faint light in the air around the source.
-  float air = exp(-length(uv - uLight * 1.9 / 4.1) * 1.5);
-  vec3 sky = NIGHT + GREEN * air * 0.085 * uPower;
+  vec3 hazeColor = vec3(0.0, 0.62, 0.3) * haze;
+  color += hazeColor * through;
+  float alpha = 1.0 - through * (1.0 - haze * 0.55);
 
-  color = color + sky * through;
-  color = mix(NIGHT, color, smoothstep(-1.0, -0.62, uv.y));
-  color = color / (1.0 + max(color - 0.65, 0.0) * 0.55);
+  // Soft tone curve so the brightest tops don't clip.
+  color = color / (1.0 + max(color - 0.7, 0.0) * 0.6);
 
-  float grain = fract(sin(dot(gl_FragCoord.xy + uFrame, vec2(12.9898, 78.233))) * 43758.5453);
-  gl_FragColor = vec4(color + (grain - 0.5) / 160.0, 1.0);
+  float grain = fract(sin(dot(gl_FragCoord.xy, vec2(63.7264, 10.873))) * 43758.5453);
+  color += (grain - 0.5) / 190.0 * alpha;
+  gl_FragColor = vec4(color, alpha) * uFade;
 }
 `;
