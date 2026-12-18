@@ -45,7 +45,6 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
     let phase: "wait" | "tow" | "hero" | "rest" = "wait";
     let clock = 0;
     let aspect = 1;
-    let height = 1;
     let bannerRatio = 8;
     let raf = 0;
     let last = 0;
@@ -82,8 +81,6 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
       const tail = toWorld(pose, TAIL);
       const origin: Vec3 = [tail[0] + rope, pose.position[1] - 0.02, 0];
 
-      plane.halo(pose.position, scale * 1.5, [0, 0.3, 0.15, 0]);
-      plane.flush();
       plane.plane(pose);
       plane.propeller(pose);
       for (const side of [0.5, -0.5]) {
@@ -107,9 +104,8 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
       trails.forEach((trail, i) => {
         trail.push(toWorld(pose, WING_TIPS[i]));
         if (trail.length > TRAIL_POINTS) trail.shift();
-        plane.line(trail, 0.0085, (k) => [0.1, 0.95, 0.5, 0.35].map((c) => c * k * k * a));
+        plane.line(trail, 0.0085, (k) => [0.9, 0.95, 0.95, 0.3].map((c) => c * k * k * a));
       });
-      plane.halo(pose.position, pose.scale * 1.7, [0, 0.34 * a, 0.17 * a, 0]);
       // A soft shadow lifts the plane off the white letters.
       const [px, py, pz] = pose.position;
       plane.halo([px, py - pose.scale * 0.06, pz], pose.scale * 0.95, [0, 0, 0, 0.85 * a]);
@@ -118,15 +114,6 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
       plane.propeller(pose);
       plane.flush();
       shine(pose, Math.min(1, t * 8, (1 - t) * 8));
-
-      const titleBox = title.getBoundingClientRect();
-      const hostBox = host.getBoundingClientRect();
-      const x = ((planeLight.x + 1) / 2) * hostBox.width + hostBox.left - titleBox.left;
-      const y = ((1 - planeLight.y) / 2) * hostBox.height + hostBox.top - titleBox.top;
-      const reach = Math.max(0, 1 + pose.position[2] / 2.5); // Fades as the plane flies away.
-      title.style.setProperty("--light-x", `${x}px`);
-      title.style.setProperty("--light-y", `${y}px`);
-      title.style.setProperty("--light-size", `${Math.max(1, reach * height * 0.34)}px`);
     };
 
     const tick = (now: number) => {
@@ -183,7 +170,6 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
       const box = host.getBoundingClientRect();
       if (!box.width || !box.height) return;
       aspect = box.width / box.height;
-      height = box.height;
       plane.resize(box.width, box.height);
     });
     const viewObserver = new IntersectionObserver(([entry]) => {
