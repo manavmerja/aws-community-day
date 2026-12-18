@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
+import { cloudSurface } from "./cloud-level";
 import { FRAGMENT, VERTEX } from "./cloud-shader";
-import { planeLight } from "./plane-light";
 
 // Clouds are soft, so a small canvas scaled up looks the same and runs on phones.
-const MAX_PIXELS = 420_000;
+const MAX_PIXELS = 760_000;
 const MIN_PIXELS = 60_000;
 
 function compile(gl: WebGLRenderingContext, type: number, source: string) {
@@ -36,14 +36,16 @@ function noiseTexture() {
   return { size, data };
 }
 
-export function StormCloud() {
+/** A green cloud bank along the bottom of the hero. The plane's crates sink into it. */
+export function StormCloud({ titleRef }: { titleRef: RefObject<HTMLElement | null> }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const host = canvas?.parentElement;
-    const gl = canvas?.getContext("webgl", { alpha: false, antialias: false });
-    if (!canvas || !host) return;
+    const title = titleRef.current;
+    const gl = canvas?.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false });
+    if (!canvas || !host || !title) return;
     if (!gl) {
       canvas.classList.add("hero-fallback");
       return;
@@ -71,48 +73,46 @@ export function StormCloud() {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.clearColor(0, 0, 0, 0);
 
     const uniform = (name: string) => gl.getUniformLocation(program, name);
     const u = {
       resolution: uniform("uResolution"),
       time: uniform("uTime"),
-      light: uniform("uLight"),
-      power: uniform("uPower"),
-      level: uniform("uLevel"),
-      frame: uniform("uFrame"),
+      surface: uniform("uSurface"),
+      fade: uniform("uFade"),
     };
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let budget = MAX_PIXELS;
-    let aspect = 1;
+    let surface = 0;
     let raf = 0;
     let last = 0;
     let time = 12;
-    let frame = 0;
+    let age = 0;
     let visible = true;
     let slow = 0;
-    const light = { x: 0.5, y: -0.9 };
-    let pointer: { x: number; y: number } | null = null;
 
     const resize = () => {
-      const { width, height } = host.getBoundingClientRect();
-      if (!width || !height) return;
-      aspect = width / height;
-      const scale = Math.min(1, Math.sqrt(budget / (width * height)));
-      canvas.width = Math.round(width * scale);
-      canvas.height = Math.round(height * scale);
+      const box = host.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+      const scale = Math.min(1, Math.sqrt(budget / (box.width * box.height)));
+      canvas.width = Math.round(box.width * scale);
+      canvas.height = Math.round(box.height * scale);
       gl.viewport(0, 0, canvas.width, canvas.height);
+      surface = cloudSurface(box.width, box.height, title.getBoundingClientRect().top - box.top);
     };
 
-    const draw = (power: number) => {
+    const draw = (fade: number) => {
       const box = host.getBoundingClientRect();
       const scrolled = Math.min(1, Math.max(0, -box.top / box.height));
+      // The cloud climbs a little as the page scrolls away from the hero.
+      const level = 1 - (2 * surface) / box.height + scrolled * 0.6;
+      gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform2f(u.resolution, canvas.width, canvas.height);
       gl.uniform1f(u.time, time);
-      gl.uniform2f(u.light, light.x, light.y);
-      gl.uniform1f(u.power, power);
-      gl.uniform1f(u.level, -1.15 + scrolled * 1.5);
-      gl.uniform1f(u.frame, frame % 64);
+      gl.uniform1f(u.surface, level);
+      gl.uniform1f(u.fade, fade);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
 
@@ -122,7 +122,7 @@ export function StormCloud() {
       last = now;
       const dt = Math.min(elapsed / 1000, 0.05);
       time += dt;
-      frame++;
+      age += dt;
 
       // Lower the resolution if this device can't keep up.
       slow = elapsed > 24 && elapsed < 400 ? slow + 1 : Math.max(0, slow - 0.5);
@@ -132,22 +132,8 @@ export function StormCloud() {
         resize();
       }
 
-      // View space at the light's depth. The light stays inside the cloud.
-      const reach = 4.1 / 1.9;
-      const wide = aspect > 1.2;
-      const follow = planeLight.strength > 0.05 ? planeLight : pointer;
-      const target = follow
-        ? { x: follow.x * aspect * reach, y: Math.min(-0.55, follow.y * reach) }
-        : {
-            x: (wide ? aspect * 0.95 : 0) + Math.sin(time * 0.22) * Math.min(1, aspect),
-            y: wide ? -0.75 : -0.95,
-          };
-      const ease = 1 - Math.exp(-(follow === planeLight ? 7 : 3.2) * dt);
-      light.x += (target.x - light.x) * ease;
-      light.y += (target.y - light.y) * ease;
-
-      const on = Math.min(1, (time - 12) / 1.8);
-      draw(on * on * (3 - 2 * on) * (0.94 + Math.sin(time * 1.1) * 0.06));
+      const on = Math.min(1, age / 1.6);
+      draw(on * on * (3 - 2 * on));
     };
 
     const sync = () => {
@@ -157,17 +143,6 @@ export function StormCloud() {
         last = performance.now();
         raf = requestAnimationFrame(tick);
       }
-    };
-
-    const onMove = (e: PointerEvent) => {
-      const box = host.getBoundingClientRect();
-      pointer = {
-        x: ((e.clientX - box.left) / box.width) * 2 - 1,
-        y: 1 - ((e.clientY - box.top) / box.height) * 2,
-      };
-    };
-    const onLeave = () => {
-      pointer = null;
     };
 
     const sizeObserver = new ResizeObserver(() => {
@@ -181,22 +156,16 @@ export function StormCloud() {
     sizeObserver.observe(host);
     viewObserver.observe(host);
     motion.addEventListener("change", sync);
-    host.addEventListener("pointermove", onMove);
-    host.addEventListener("pointerdown", onMove);
-    host.addEventListener("pointerleave", onLeave);
 
     return () => {
       cancelAnimationFrame(raf);
       sizeObserver.disconnect();
       viewObserver.disconnect();
       motion.removeEventListener("change", sync);
-      host.removeEventListener("pointermove", onMove);
-      host.removeEventListener("pointerdown", onMove);
-      host.removeEventListener("pointerleave", onLeave);
     };
-  }, []);
+  }, [titleRef]);
 
   return (
-    <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute inset-0 size-full" />
+    <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute inset-0 -z-10 size-full" />
   );
 }
