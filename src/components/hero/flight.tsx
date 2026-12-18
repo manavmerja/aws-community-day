@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { event } from "@/data/event";
 import { dropper, SERVICES } from "./air-drop";
+import { cloudSurface } from "./cloud-level";
 import { FLIGHT_DIR, heroPose, planeScale, towPose } from "./flight-path";
 import { planeLight } from "./plane-light";
 import { TAIL, WING_TIPS } from "./plane-mesh";
@@ -138,17 +139,14 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
       const phone = width < 768;
       const dropAt = phone ? DROP_AT.phone : DROP_AT.desktop;
       while (dropped < dropAt.length && travelled >= dropAt[dropped]) {
-        // On phones the text sits low, so crates fade out in the sky above it.
         const planePx = (pose.scale * height) / 2;
         const size = Math.min(76, Math.max(44, planePx * (phone ? 0.3 : 0.36)));
-        // The floor is where the crate's bottom edge stops: its label hangs about 1.5 icons below.
-        const floor = phone
-          ? Math.max(
-              height * 0.2,
-              title.getBoundingClientRect().top - host.getBoundingClientRect().top - 16,
-            ) -
-            size * 2
-          : height * 0.8;
+        // Crates float down until the cloud bank swallows them.
+        const floor = cloudSurface(
+          width,
+          height,
+          title.getBoundingClientRect().top - host.getBoundingClientRect().top,
+        );
         const [nextX] = toPixels(heroPose(t + 0.01, aspect));
         dropper.listener?.({
           service: SERVICES[(firstService + dropped) % SERVICES.length],
