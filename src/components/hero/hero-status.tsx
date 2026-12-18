@@ -44,9 +44,10 @@ const startLabel = event.start
 
 function Detail({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="px-6 py-4 sm:px-8 sm:py-5">
+    // Phones: date and venue side by side, a third item (the countdown) on its own row.
+    <div className="border-white/10 px-4 py-3 max-sm:nth-3:col-span-2 max-sm:nth-3:border-t max-sm:nth-2:border-l sm:border-l sm:px-8 sm:py-5 sm:first:border-l-0">
       <dt className="text-sm text-foreground/65">{label}</dt>
-      <dd className="mt-0.5 text-lg font-medium tabular-nums">{children}</dd>
+      <dd className="mt-0.5 text-base font-medium tabular-nums sm:text-lg">{children}</dd>
     </div>
   );
 }
@@ -56,7 +57,7 @@ export function HeroDetails() {
   const pad = (n: number) => String(n).padStart(2, "0");
 
   return (
-    <dl className="glass grid w-full rounded-3xl max-sm:divide-y max-sm:divide-white/10 sm:w-auto sm:auto-cols-auto sm:grid-flow-col sm:divide-x sm:divide-white/10">
+    <dl className="glass grid w-full grid-cols-2 rounded-3xl sm:flex sm:w-auto">
       <Detail label="Date">{startLabel}</Detail>
       <Detail label="Venue">{event.venue}</Detail>
       {stage === "live" && <Detail label="Status">Happening now</Detail>}
