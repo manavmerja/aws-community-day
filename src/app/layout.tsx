@@ -14,13 +14,24 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#07070d", colorScheme: "dark" };
 
+// Runs before first paint, so the page never flashes ahead of the intro.
+// The intro plays once per visit. Add ?intro to the address to replay it.
+const introScript = `try {
+  var replay = new URLSearchParams(location.search).has("intro");
+  var calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!calm && !location.hash && (replay || !sessionStorage.getItem("intro-seen")))
+    document.documentElement.dataset.intro = "play";
+} catch (e) {}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
       className={`${geist.variable} antialiased`}
+      suppressHydrationWarning
     >
       <body>
+        <script dangerouslySetInnerHTML={{ __html: introScript }} />
         <SmoothScroll />
         {children}
       </body>
