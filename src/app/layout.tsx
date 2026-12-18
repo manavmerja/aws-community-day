@@ -11,6 +11,7 @@ export const metadata: Metadata = {
   description: `${event.tagline} ${event.monthLabel} at ${event.venue}. Organized by ${event.host}.`,
 };
 
+
 export const viewport: Viewport = { themeColor: "#07070d", colorScheme: "dark" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
