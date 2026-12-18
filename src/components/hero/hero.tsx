@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { StarsBackground } from "@/components/animate-ui/components/backgrounds/stars";
 import { AirDrop } from "./air-drop-layer";
 import { Flight } from "./flight";
-import { StormCloud } from "./storm-cloud";
+import { Planet } from "./planet";
 
 export function Hero() {
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -19,7 +19,7 @@ export function Hero() {
         className="pointer-events-none absolute inset-0 -z-30 bg-[#0b0f19]"
       />
 
-      <StormCloud titleRef={titleRef} />
+      <Planet titleRef={titleRef} />
 
       {/* Fade into the next section */}
       <div
@@ -31,7 +31,7 @@ export function Hero() {
         <div className="mt-auto md:my-auto">
           <h1
             ref={titleRef}
-            className="w-fit text-[clamp(2.2rem,11.6vw,3rem)] leading-[1.05] font-semibold tracking-tight [text-shadow:0_2px_24px_rgb(0_0_0/0.6),0_0_3px_rgb(0_0_0/0.3)] md:text-7xl lg:text-8xl"
+            className="w-fit text-[clamp(2.2rem,11.6vw,3rem)] leading-[1.05] font-semibold tracking-tight md:text-7xl lg:text-8xl"
           >
             AWS Student <br />
             Community Day
