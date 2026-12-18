@@ -106,13 +106,13 @@ float wave(float x, float v) {
   return grow * (sin(x * 5.2 - uTime * 9.0 + v * 0.7) * 0.6 + sin(x * 9.1 - uTime * 13.0) * 0.22);
 }
 void main() {
-  float x = aUv.x * uSize.x;
+  float x = (1.0 - aUv.x) * uSize.x; // Distance back from the tow bar.
   float z = wave(x, aUv.y) * 0.17;
   float slope = (wave(x + 0.02, aUv.y) - wave(x - 0.02, aUv.y)) / 0.04 * 0.17;
   float lift = sin(x * 2.3 - uTime * 4.5) * 0.028 * smoothstep(0.0, 1.5, x);
-  vNormal = normalize(vec3(-slope, 0.12, 1.0));
+  vNormal = normalize(vec3(slope, 0.12, 1.0));
   vUv = aUv;
-  gl_Position = project(uOrigin + vec3(x, (0.5 - aUv.y) * uSize.y + lift, z));
+  gl_Position = project(uOrigin + vec3(-x, (0.5 - aUv.y) * uSize.y + lift, z));
 }`;
 
 const BANNER_FRAGMENT = `
@@ -139,7 +139,7 @@ export function toWorld(pose: Pose, p: Vec3): Vec3 {
   return add(out, pose.side, p[2] * pose.scale);
 }
 
-/** Draws the event name on green cloth with a swallowtail end. */
+/** Draws the event name on green cloth. The swallowtail is on the left, the tow bar on the right. */
 function paintBanner(text: string, fontFamily: string) {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d")!;
@@ -152,21 +152,21 @@ function paintBanner(text: string, fontFamily: string) {
   canvas.height = height;
 
   ctx.beginPath();
-  ctx.moveTo(0, 3);
-  ctx.lineTo(width - 3, 3);
-  ctx.lineTo(width - 105, height / 2);
-  ctx.lineTo(width - 3, height - 3);
-  ctx.lineTo(0, height - 3);
+  ctx.moveTo(3, 3);
+  ctx.lineTo(105, height / 2);
+  ctx.lineTo(3, height - 3);
+  ctx.lineTo(width, height - 3);
+  ctx.lineTo(width, 3);
   ctx.closePath();
   ctx.fillStyle = "#00e676";
   ctx.fill();
   ctx.fillStyle = "#f4f7f5"; // Tow bar.
-  ctx.fillRect(0, 0, 12, height);
+  ctx.fillRect(width - 12, 0, 12, height);
   ctx.fillStyle = "#07070d";
   ctx.font = font; // Resizing the canvas reset these.
   ctx.letterSpacing = "-5px";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, 88, height / 2 + 8);
+  ctx.fillText(text, 172, height / 2 + 8);
   return { canvas, ratio: width / height };
 }
 
