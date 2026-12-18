@@ -22,7 +22,7 @@ export type Drop = {
   vy: number;
   /** Icon edge in pixels. */
   size: number;
-  /** The crate has faded out by the time it falls this far. */
+  /** Where the cloud top is. The crate sinks into the cloud here and is gone. */
   floor: number;
 };
 
