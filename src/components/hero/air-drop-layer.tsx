@@ -1,18 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Archive, Database, Globe, ShieldCheck, Server, Sparkles, Zap } from "lucide-react";
-import { dropper, type Drop, type Service } from "./air-drop";
-
-const ICONS: Record<Service, typeof Zap> = {
-  S3: Archive,
-  EC2: Server,
-  Lambda: Zap,
-  Bedrock: Sparkles,
-  DynamoDB: Database,
-  IAM: ShieldCheck,
-  CloudFront: Globe,
-};
+import Image from "next/image";
+import { dropper, type Drop } from "./air-drop";
 
 const smooth = (from: number, to: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
@@ -22,7 +12,6 @@ const smooth = (from: number, to: number, x: number) => {
 function Crate({ drop, onDone }: { drop: Drop; onDone: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const canopyRef = useRef<SVGSVGElement>(null);
-  const Icon = ICONS[drop.service];
   const { size } = drop;
   // Kept in a ref so a new crate appearing does not restart this one.
   const done = useRef(onDone);
@@ -41,8 +30,8 @@ function Crate({ drop, onDone }: { drop: Drop; onDone: () => void }) {
     let raf = 0;
     const sway = Math.random() * Math.PI * 2;
     const fallSpeed = size * 0.85;
-    // Long enough to float down to the floor, never longer than a few seconds.
-    const life = Math.min(7.5, Math.max(2.8, (drop.floor - drop.y) / (fallSpeed * 0.9)));
+    // Long enough to float down to the floor. The first moments cover about 1.6 crate heights.
+    const life = Math.min(7.5, Math.max(1.6, (drop.floor - drop.y - size * 1.2) / fallSpeed + 0.9));
 
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
@@ -51,8 +40,8 @@ function Crate({ drop, onDone }: { drop: Drop; onDone: () => void }) {
       t += dt;
 
       // Falls freely for a moment, then the parachute opens and slows it down.
-      const open = smooth(0.3, 0.95, t);
-      vy += (size * 16 * (1 - open) + (fallSpeed - vy) * 3.4 * open) * dt;
+      const open = smooth(0.18, 0.6, t);
+      vy += (size * 7 * (1 - open) + (fallSpeed - vy) * 5 * open) * dt;
       vx *= Math.exp(-(0.25 + 2.6 * open) * dt);
       x += (vx + Math.sin(t * 1.5 + sway) * size * 0.2 * open) * dt;
       y += vy * dt;
@@ -108,15 +97,21 @@ function Crate({ drop, onDone }: { drop: Drop; onDone: () => void }) {
           strokeWidth="0.8"
         />
       </svg>
-      <div
-        className="glass flex flex-col items-center justify-center gap-0.5 rounded-xl"
-        style={{ width: size, height: size }}
+      {/* The official icon, unaltered, as the crate. */}
+      <Image
+        src={`/aws-icons/${drop.service.icon}.svg`}
+        alt=""
+        width={size}
+        height={size}
+        unoptimized
+        className="block shadow-[0_10px_24px_-6px_rgb(0_0_0/0.7)]"
+      />
+      <span
+        className="glass mx-auto mt-1.5 block w-fit rounded-full px-2 py-0.5 font-medium"
+        style={{ fontSize: Math.max(10, size * 0.19) }}
       >
-        <Icon style={{ width: size * 0.38, height: size * 0.38 }} strokeWidth={1.75} />
-        <span className="font-medium" style={{ fontSize: Math.max(9, size * 0.17) }}>
-          {drop.service}
-        </span>
-      </div>
+        {drop.service.name}
+      </span>
     </div>
   );
 }
