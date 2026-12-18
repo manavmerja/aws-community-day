@@ -1,3 +1,5 @@
+import type { Horizon } from "./horizon";
+
 /** The plane hands crates to the AirDrop component through here, without re-rendering the hero. */
 
 /** Official AWS Architecture Icons live in public/aws-icons, named by `icon`. */
@@ -22,8 +24,8 @@ export type Drop = {
   vy: number;
   /** Icon edge in pixels. */
   size: number;
-  /** Where the cloud top is. The crate sinks into the cloud here and is gone. */
-  floor: number;
+  /** The Earth's edge, in the same pixels. The crate sets behind it and is gone. */
+  horizon: Horizon;
 };
 
 export const dropper: { listener: ((drop: Drop) => void) | null } = { listener: null };
