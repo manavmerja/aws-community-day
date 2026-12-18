@@ -58,13 +58,13 @@ void main() {
   vec3 view = normalize(vec3(0.0, 0.0, ${CAMERA.toFixed(1)}) - vWorld);
   vec3 key = normalize(vec3(-0.35, 0.85, 0.55));
   float lit = max(0.0, dot(n, key));
-  float under = max(0.0, -n.y * 0.8 + 0.2); // Green light from the cloud below.
+  float under = max(0.0, -n.y * 0.6 + 0.1); // Soft bounce light from below.
   float rim = pow(1.0 - max(0.0, dot(n, view)), 3.0);
   float shine = pow(max(0.0, dot(n, normalize(key + view))), 48.0);
 
   vec3 color = vColor * (vec3(0.17, 0.22, 0.22) + vec3(0.84, 0.92, 0.89) * lit);
-  color += vColor * vec3(0.0, 0.62, 0.30) * under;
-  color += vec3(0.25, 1.0, 0.62) * rim * 0.5;
+  color += vColor * vec3(0.30, 0.34, 0.34) * under;
+  color += vec3(0.7, 0.78, 0.78) * rim * 0.3;
   color += vec3(0.9, 1.0, 0.96) * shine * vGloss;
   gl_FragColor = vec4(min(color, 1.0), 1.0) * uAlpha;
 }`;
