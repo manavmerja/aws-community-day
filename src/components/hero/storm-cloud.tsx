@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { FRAGMENT, VERTEX } from "./cloud-shader";
+import { planeLight } from "./plane-light";
 
 // Clouds are soft, so a small canvas scaled up looks the same and runs on phones.
 const MAX_PIXELS = 420_000;
@@ -42,7 +43,11 @@ export function StormCloud() {
     const canvas = canvasRef.current;
     const host = canvas?.parentElement;
     const gl = canvas?.getContext("webgl", { alpha: false, antialias: false });
-    if (!canvas || !host || !gl) return; // The CSS glow behind the canvas stays visible.
+    if (!canvas || !host) return;
+    if (!gl) {
+      canvas.classList.add("hero-fallback");
+      return;
+    }
 
     const program = gl.createProgram()!;
     gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, VERTEX));
@@ -50,6 +55,7 @@ export function StormCloud() {
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       console.error("Cloud shader failed:", gl.getProgramInfoLog(program));
+      canvas.classList.add("hero-fallback");
       return;
     }
     gl.useProgram(program);
@@ -128,10 +134,15 @@ export function StormCloud() {
 
       // View space at the light's depth. The light stays inside the cloud.
       const reach = 4.1 / 1.9;
-      const target = pointer
-        ? { x: pointer.x * aspect * reach, y: Math.min(-0.55, pointer.y * reach) }
-        : { x: Math.sin(time * 0.22) * Math.min(1.5, aspect * 1.1), y: -0.95 };
-      const ease = 1 - Math.exp(-3.2 * dt);
+      const wide = aspect > 1.2;
+      const follow = planeLight.strength > 0.05 ? planeLight : pointer;
+      const target = follow
+        ? { x: follow.x * aspect * reach, y: Math.min(-0.55, follow.y * reach) }
+        : {
+            x: (wide ? aspect * 0.95 : 0) + Math.sin(time * 0.22) * Math.min(1, aspect),
+            y: wide ? -0.75 : -0.95,
+          };
+      const ease = 1 - Math.exp(-(follow === planeLight ? 7 : 3.2) * dt);
       light.x += (target.x - light.x) * ease;
       light.y += (target.y - light.y) * ease;
 
