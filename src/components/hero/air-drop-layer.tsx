@@ -29,9 +29,10 @@ function Crate({ drop, onDone }: { drop: Drop; onDone: () => void }) {
     let last = performance.now();
     let raf = 0;
     const sway = Math.random() * Math.PI * 2;
-    const fallSpeed = size * 0.85;
-    // Long enough to float down to the floor. The first moments cover about 1.6 crate heights.
-    const life = Math.min(7.5, Math.max(1.6, (drop.floor - drop.y - size * 1.2) / fallSpeed + 0.9));
+    const fallSpeed = size * 1.15;
+    // The crate's bottom edge is its label, about 1.4 icons below its top.
+    const bottom = size * 1.4;
+    const sinkDepth = size * 2.6;
 
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
@@ -49,9 +50,11 @@ function Crate({ drop, onDone }: { drop: Drop; onDone: () => void }) {
       const inflate = 1 - (1 - open) ** 3;
       canopy.style.transform = `scale(${0.3 + 0.7 * inflate}, ${0.1 + 0.9 * inflate})`;
       el.style.transform = `translate3d(${x - size / 2}px, ${y}px, 0) rotate(${Math.sin(t * 1.5 + sway) * 6 * open}deg)`;
-      el.style.opacity = String(Math.min(1, t / 0.15) * (1 - smooth(life * 0.62, life, t)));
+      // Once it touches the cloud it sinks in and is hidden by it.
+      const sunk = Math.min(1, Math.max(0, (y + bottom - drop.floor) / sinkDepth));
+      el.style.opacity = String(Math.min(1, t / 0.15) * (1 - smooth(0.4, 1, sunk)));
 
-      if (t > life) done.current();
+      if (sunk >= 1 || t > 12) done.current();
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
@@ -129,7 +132,7 @@ export function AirDrop() {
   }, []);
 
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+    <div aria-hidden className="pointer-events-none absolute inset-0 -z-20 overflow-hidden">
       {crates.map((crate) => (
         <Crate
           key={crate.id}
