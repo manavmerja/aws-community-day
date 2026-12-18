@@ -39,18 +39,6 @@ body {
   background: radial-gradient(70% 45% at 50% 92%, rgb(0 230 118 / 0.28), transparent 75%);
 }
 
-/* The title picks up the plane's light. Flight moves these variables. */
-@utility plane-lit {
-  background-image: radial-gradient(
-    circle var(--light-size, 1px) at var(--light-x, -100rem) var(--light-y, 0),
-    var(--color-primary),
-    #8dffc8 45%,
-    var(--color-foreground)
-  );
-  background-clip: text;
-  color: transparent;
-}
-
 /* Page content stays hidden while the banner flies past, then rises in. */
 @utility after-intro {
   transition:
