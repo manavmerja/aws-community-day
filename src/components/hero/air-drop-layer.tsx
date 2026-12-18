@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { dropper, type Drop } from "./air-drop";
+import { flash, horizonAt } from "./horizon";
 
 const smooth = (from: number, to: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
@@ -30,9 +31,10 @@ function Crate({ drop, onDone }: { drop: Drop; onDone: () => void }) {
     let raf = 0;
     const sway = Math.random() * Math.PI * 2;
     const fallSpeed = size * 1.15;
-    // The crate's bottom edge is its label, about 1.4 icons below its top.
-    const bottom = size * 1.4;
-    const sinkDepth = size * 2.6;
+    // Everything swings and shrinks around a point inside the canopy, this far above the icon.
+    const pivot = size * 1.5;
+    const start = y;
+    let landed = false;
 
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
@@ -49,12 +51,18 @@ function Crate({ drop, onDone }: { drop: Drop; onDone: () => void }) {
 
       const inflate = 1 - (1 - open) ** 3;
       canopy.style.transform = `scale(${0.3 + 0.7 * inflate}, ${0.1 + 0.9 * inflate})`;
-      el.style.transform = `translate3d(${x - size / 2}px, ${y}px, 0) rotate(${Math.sin(t * 1.5 + sway) * 6 * open}deg)`;
-      // Once it touches the cloud it sinks in and is hidden by it.
-      const sunk = Math.min(1, Math.max(0, (y + bottom - drop.floor) / sinkDepth));
-      el.style.opacity = String(Math.min(1, t / 0.15) * (1 - smooth(0.4, 1, sunk)));
+      // It gets smaller on the way down, because the Earth is far away.
+      const floor = horizonAt(drop.horizon, x);
+      const scale = 1 - 0.5 * smooth(0, 1, (y - start) / Math.max(1, floor - start));
+      el.style.transform = `translate3d(${x - size / 2}px, ${y}px, 0) rotate(${Math.sin(t * 1.5 + sway) * 6 * open}deg) scale(${scale})`;
+      el.style.opacity = String(Math.min(1, t / 0.15));
 
-      if (sunk >= 1 || t > 12) done.current();
+      // The planet is drawn in front, so the crate sets behind its edge.
+      if (!landed && y - pivot + size * 2.1 * scale > floor) {
+        landed = true;
+        flash(x);
+      }
+      if (y - pivot - size * 0.4 * scale > floor || t > 14) done.current();
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
