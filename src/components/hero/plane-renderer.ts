@@ -97,6 +97,7 @@ attribute vec2 aUv;
 uniform vec3 uOrigin;
 uniform vec2 uSize;
 uniform float uTime;
+uniform float uDir;
 varying vec2 vUv;
 varying vec3 vNormal;
 ${PROJECT}
@@ -106,13 +107,13 @@ float wave(float x, float v) {
   return grow * (sin(x * 5.2 - uTime * 9.0 + v * 0.7) * 0.6 + sin(x * 9.1 - uTime * 13.0) * 0.22);
 }
 void main() {
-  float x = (1.0 - aUv.x) * uSize.x; // Distance back from the tow bar.
+  float x = (uDir > 0.0 ? 1.0 - aUv.x : aUv.x) * uSize.x; // Distance back from the tow bar.
   float z = wave(x, aUv.y) * 0.17;
   float slope = (wave(x + 0.02, aUv.y) - wave(x - 0.02, aUv.y)) / 0.04 * 0.17;
   float lift = sin(x * 2.3 - uTime * 4.5) * 0.028 * smoothstep(0.0, 1.5, x);
-  vNormal = normalize(vec3(slope, 0.12, 1.0));
+  vNormal = normalize(vec3(uDir * slope, 0.12, 1.0));
   vUv = aUv;
-  gl_Position = project(uOrigin + vec3(-x, (0.5 - aUv.y) * uSize.y + lift, z));
+  gl_Position = project(uOrigin + vec3(-uDir * x, (0.5 - aUv.y) * uSize.y + lift, z));
 }`;
 
 const BANNER_FRAGMENT = `
@@ -139,8 +140,8 @@ export function toWorld(pose: Pose, p: Vec3): Vec3 {
   return add(out, pose.side, p[2] * pose.scale);
 }
 
-/** Draws the event name on green cloth. The swallowtail is on the left, the tow bar on the right. */
-function paintBanner(text: string, fontFamily: string) {
+/** Draws the event name on green cloth. The tow bar is on the side facing the plane. */
+function paintBanner(text: string, fontFamily: string, dir: number) {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d")!;
   const height = 256;
@@ -151,22 +152,26 @@ function paintBanner(text: string, fontFamily: string) {
   canvas.width = width;
   canvas.height = height;
 
+  const barRight = dir > 0; // Flying right, the plane is at the banner's right end.
+  const [near, far] = barRight ? [width, 0] : [0, width];
+  const notch = far + (barRight ? 105 : -105);
+  const edge = far + (barRight ? 3 : -3);
   ctx.beginPath();
-  ctx.moveTo(3, 3);
-  ctx.lineTo(105, height / 2);
-  ctx.lineTo(3, height - 3);
-  ctx.lineTo(width, height - 3);
-  ctx.lineTo(width, 3);
+  ctx.moveTo(edge, 3);
+  ctx.lineTo(notch, height / 2);
+  ctx.lineTo(edge, height - 3);
+  ctx.lineTo(near, height - 3);
+  ctx.lineTo(near, 3);
   ctx.closePath();
   ctx.fillStyle = "#00e676";
   ctx.fill();
   ctx.fillStyle = "#f4f7f5"; // Tow bar.
-  ctx.fillRect(width - 12, 0, 12, height);
+  ctx.fillRect(barRight ? width - 12 : 0, 0, 12, height);
   ctx.fillStyle = "#07070d";
   ctx.font = font; // Resizing the canvas reset these.
   ctx.letterSpacing = "-5px";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, 172, height / 2 + 8);
+  ctx.fillText(text, barRight ? 172 : 88, height / 2 + 8);
   return { canvas, ratio: width / height };
 }
 
@@ -256,8 +261,8 @@ export function createPlaneRenderer(canvas: HTMLCanvasElement) {
     },
 
     /** Uploads the banner artwork and returns its width / height. */
-    setBanner(text: string, fontFamily: string) {
-      const art = paintBanner(text, fontFamily);
+    setBanner(text: string, fontFamily: string, dir: number) {
+      const art = paintBanner(text, fontFamily, dir);
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art.canvas);
@@ -337,12 +342,13 @@ export function createPlaneRenderer(canvas: HTMLCanvasElement) {
       gl.drawArrays(gl.TRIANGLES, 0, mesh.length / STRIDE);
     },
 
-    banner(origin: Vec3, length: number, height: number, time: number) {
+    banner(origin: Vec3, length: number, height: number, time: number, dir: number) {
       gl.disable(gl.DEPTH_TEST);
       const uniform = bind(cloth, bannerBuffer, [["aUv", 2]]);
       gl.uniform3fv(uniform("uOrigin"), origin);
       gl.uniform2f(uniform("uSize"), length, height);
       gl.uniform1f(uniform("uTime"), time);
+      gl.uniform1f(uniform("uDir"), dir);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, (BANNER_COLUMNS + 1) * 2);
     },
   };
