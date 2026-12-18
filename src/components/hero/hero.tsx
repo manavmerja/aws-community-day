@@ -12,7 +12,7 @@ export function Hero() {
   return (
     <section id="top" className="relative isolate overflow-hidden">
       <div className="after-intro relative mx-auto flex min-h-svh max-w-7xl flex-col px-5 pt-28 pb-8 sm:px-8 sm:pb-12">
-        <div className="my-auto">
+        <div className="mt-auto md:my-auto">
           <h1
             ref={titleRef}
             className="w-fit pb-[0.14em] text-[clamp(2.9rem,min(9.2vw,16svh),8.25rem)] leading-[0.94] font-semibold tracking-[-0.055em]"
