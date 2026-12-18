@@ -1,6 +1,15 @@
 /** The plane hands crates to the AirDrop component through here, without re-rendering the hero. */
 
-export const SERVICES = ["S3", "EC2", "Lambda", "Bedrock", "DynamoDB", "IAM", "CloudFront"] as const;
+/** Official AWS Architecture Icons live in public/aws-icons, named by `icon`. */
+export const SERVICES = [
+  { name: "S3", icon: "s3" },
+  { name: "EC2", icon: "ec2" },
+  { name: "Lambda", icon: "lambda" },
+  { name: "Bedrock", icon: "bedrock" },
+  { name: "DynamoDB", icon: "dynamodb" },
+  { name: "IAM", icon: "iam" },
+  { name: "CloudFront", icon: "cloudfront" },
+] as const;
 export type Service = (typeof SERVICES)[number];
 
 export type Drop = {
@@ -11,7 +20,7 @@ export type Drop = {
   /** Pixels per second. The crate inherits the plane's speed. */
   vx: number;
   vy: number;
-  /** Crate edge in pixels. */
+  /** Icon edge in pixels. */
   size: number;
   /** The crate has faded out by the time it falls this far. */
   floor: number;
