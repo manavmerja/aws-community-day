@@ -3,9 +3,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { event } from "@/data/event";
 import { dropper, SERVICES } from "./air-drop";
-import { cloudSurface } from "./cloud-level";
 import { FLIGHT_DIR, heroPose, planeScale, towPose } from "./flight-path";
-import { planeLight } from "./plane-light";
+import { getHorizon } from "./horizon";
 import { TAIL, WING_TIPS } from "./plane-mesh";
 import { createPlaneRenderer, depthScale, toWorld, type Pose, type Vec3 } from "./plane-renderer";
 
@@ -70,18 +69,6 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
       setPlaying(next === "tow");
     };
 
-    const clearLight = () => {
-      planeLight.strength = 0;
-      title.style.removeProperty("--light-size");
-    };
-
-    const shine = (pose: Pose, strength: number) => {
-      const w = depthScale(pose.position[2]);
-      planeLight.x = pose.position[0] / w / aspect;
-      planeLight.y = pose.position[1] / w;
-      planeLight.strength = strength;
-    };
-
     /** Where a point in the plane's world sits on screen, in pixels. */
     const toPixels = (pose: Pose): [number, number] => {
       const w = depthScale(pose.position[2]);
@@ -113,7 +100,6 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
       }
       plane.flush();
       plane.banner(origin, bannerLength, bannerHeight, clock, FLIGHT_DIR);
-      shine(pose, 1);
     };
 
     const drawHero = () => {
@@ -132,7 +118,6 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
       plane.plane(pose);
       plane.propeller(pose);
       plane.flush();
-      shine(pose, Math.min(1, t * 8, (1 - t) * 8));
 
       const [x, y] = toPixels(pose);
       const travelled = FLIGHT_DIR < 0 ? 1 - x / width : x / width;
@@ -141,8 +126,7 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
       while (dropped < dropAt.length && travelled >= dropAt[dropped]) {
         const planePx = (pose.scale * height) / 2;
         const size = Math.min(76, Math.max(44, planePx * (phone ? 0.3 : 0.36)));
-        // Crates float down until the cloud bank swallows them.
-        const floor = cloudSurface(
+        const horizon = getHorizon(
           width,
           height,
           title.getBoundingClientRect().top - host.getBoundingClientRect().top,
@@ -155,7 +139,7 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
           vx: ((nextX - x) / (0.01 * HERO_SECONDS)) * 0.3,
           vy: 0,
           size,
-          floor,
+          horizon,
         });
         dropped++;
       }
@@ -183,7 +167,6 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
       } else if (clock < HERO_SECONDS) {
         drawHero();
       } else {
-        clearLight();
         enter("rest");
       }
     };
@@ -206,7 +189,6 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
       stopped = true;
       cancelAnimationFrame(raf);
       plane.clear();
-      clearLight();
       setPlaying(false);
       endIntro();
     };
@@ -245,7 +227,6 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
     return () => {
       stopped = true;
       cancelAnimationFrame(raf);
-      clearLight();
       sizeObserver.disconnect();
       viewObserver.disconnect();
       motion.removeEventListener("change", onMotion);
