@@ -25,7 +25,7 @@ export function Navbar() {
   }, [open]);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-5">
+    <header className="after-intro fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-5">
       <div
         className={cn(
           "mx-auto flex h-16 items-center justify-between rounded-[2rem] border pr-3 pl-3 transition-[max-width,background-color,border-color] duration-500",
