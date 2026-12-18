@@ -1,41 +1,32 @@
 "use client";
 
 import { useRef } from "react";
-import { event } from "@/data/event";
+import { StarsBackground } from "@/components/animate-ui/components/backgrounds/stars";
 import { AirDrop } from "./air-drop-layer";
 import { Flight } from "./flight";
-import { HeroAction, HeroDetails } from "./hero-status";
 
 export function Hero() {
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   return (
     <section id="top" className="relative isolate overflow-hidden">
-      <div className="after-intro relative mx-auto flex min-h-svh max-w-7xl flex-col px-5 pt-28 pb-8 sm:px-8 sm:pb-12">
+      <StarsBackground
+        starColor="#FFF"
+        factor={0.05}
+        speed={50}
+        pointerEvents={false}
+        className="pointer-events-none absolute inset-0 -z-10 bg-none"
+      />
+
+      <div className="after-intro relative mx-auto flex min-h-svh max-w-7xl flex-col px-5 pt-28 pb-16 sm:px-8 sm:pb-20">
         <div className="mt-auto md:my-auto">
           <h1
             ref={titleRef}
-            className="w-fit pb-[0.14em] text-[clamp(2.9rem,min(9.2vw,16svh),8.25rem)] leading-[0.94] font-semibold tracking-[-0.055em]"
+            className="w-fit text-[clamp(2.2rem,11.6vw,3rem)] leading-[1.05] font-semibold tracking-tight md:text-7xl lg:text-8xl"
           >
             AWS Student <br />
             Community Day
           </h1>
-          <p className="mt-5 max-w-[36ch] text-lg leading-relaxed text-balance text-foreground/80 sm:text-xl">
-            {event.tagline}
-          </p>
-          <div className="mt-9 flex flex-wrap items-center gap-3">
-            <HeroAction />
-            <a
-              href="#about"
-              className="flex h-13 items-center rounded-full px-6 font-medium text-foreground/85 transition-colors hover:text-primary max-sm:w-full max-sm:justify-center"
-            >
-              About the event
-            </a>
-          </div>
-        </div>
-
-        <div className="mt-10 w-full sm:w-fit">
-          <HeroDetails />
         </div>
       </div>
 
