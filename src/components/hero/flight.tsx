@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { event } from "@/data/event";
 import { dropper, SERVICES } from "./air-drop";
-import { heroPose, planeScale, towPose } from "./flight-path";
+import { FLIGHT_DIR, heroPose, planeScale, towPose } from "./flight-path";
 import { planeLight } from "./plane-light";
 import { TAIL, WING_TIPS } from "./plane-mesh";
 import { createPlaneRenderer, depthScale, toWorld, type Pose, type Vec3 } from "./plane-renderer";
@@ -12,8 +12,8 @@ const TOW_SECONDS = 3.6;
 const HERO_SECONDS = 5.4;
 const REST_SECONDS = 14;
 const TRAIL_POINTS = 46;
-/** Where across the screen (0 to 1) the plane releases each crate, so they always fall in view. */
-const DROP_X = [0.44, 0.58, 0.72, 0.86];
+/** How far across the screen the plane is, measured from where it enters, when it releases each crate. */
+const DROP_AT = { phone: [0.05, 0.17, 0.29], desktop: [0.05, 0.14, 0.23] };
 
 const introPending = () => document.documentElement.dataset.intro === "play";
 
@@ -26,7 +26,7 @@ function endIntro() {
   }
 }
 
-/** The plane: tows the banner in the intro, then crosses the hero dropping AWS crates. Always left to right. */
+/** The plane: tows the banner in the intro, then crosses the hero dropping AWS crates. Which way it flies is set in flight-path.ts. */
 export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | null> }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const skipRef = useRef<() => void>(() => {});
@@ -97,7 +97,7 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
       const rope = scale * 0.85;
       const pose = towPose(clock / TOW_SECONDS, aspect, rope + bannerLength);
       const tail = toWorld(pose, TAIL);
-      const origin: Vec3 = [tail[0] - rope, pose.position[1] - 0.02, 0]; // The tow bar.
+      const origin: Vec3 = [tail[0] - FLIGHT_DIR * rope, pose.position[1] - 0.02, 0]; // The tow bar.
 
       plane.plane(pose);
       plane.propeller(pose);
@@ -111,7 +111,7 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
         plane.line(points, 0.0075, () => [0.6, 0.78, 0.7, 0.85]);
       }
       plane.flush();
-      plane.banner(origin, bannerLength, bannerHeight, clock);
+      plane.banner(origin, bannerLength, bannerHeight, clock, FLIGHT_DIR);
       shine(pose, 1);
     };
 
@@ -134,17 +134,30 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
       shine(pose, Math.min(1, t * 8, (1 - t) * 8));
 
       const [x, y] = toPixels(pose);
-      while (dropped < DROP_X.length && x >= DROP_X[dropped] * width) {
-        const [nextX] = toPixels(heroPose(t + 0.01, aspect));
+      const travelled = FLIGHT_DIR < 0 ? 1 - x / width : x / width;
+      const phone = width < 768;
+      const dropAt = phone ? DROP_AT.phone : DROP_AT.desktop;
+      while (dropped < dropAt.length && travelled >= dropAt[dropped]) {
+        // On phones the text sits low, so crates fade out in the sky above it.
         const planePx = (pose.scale * height) / 2;
+        const size = Math.min(76, Math.max(44, planePx * (phone ? 0.3 : 0.36)));
+        // The floor is where the crate's bottom edge stops: its label hangs about 1.5 icons below.
+        const floor = phone
+          ? Math.max(
+              height * 0.2,
+              title.getBoundingClientRect().top - host.getBoundingClientRect().top - 16,
+            ) -
+            size * 2
+          : height * 0.8;
+        const [nextX] = toPixels(heroPose(t + 0.01, aspect));
         dropper.listener?.({
           service: SERVICES[(firstService + dropped) % SERVICES.length],
           x,
           y: y + planePx * 0.05,
-          vx: (nextX - x) / (0.01 * HERO_SECONDS),
+          vx: ((nextX - x) / (0.01 * HERO_SECONDS)) * 0.3,
           vy: 0,
-          size: Math.min(76, Math.max(52, planePx * 0.36)),
-          floor: height * 0.8,
+          size,
+          floor,
         });
         dropped++;
       }
@@ -227,7 +240,7 @@ export function Flight({ titleRef }: { titleRef: RefObject<HTMLHeadingElement | 
       : null;
     Promise.race([font, new Promise((done) => setTimeout(done, 800))]).then(() => {
       if (stopped || phase !== "wait") return;
-      if (font) bannerRatio = plane.setBanner(event.name, family);
+      if (font) bannerRatio = plane.setBanner(event.name, family, FLIGHT_DIR);
       enter(font ? "tow" : "hero");
     });
 
