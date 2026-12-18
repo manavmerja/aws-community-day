@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { event } from "@/data/event";
+import { AirDrop } from "./air-drop-layer";
 import { Flight } from "./flight";
 import { HeroAction, HeroDetails } from "./hero-status";
 
@@ -39,6 +40,7 @@ export function Hero() {
       </div>
 
       <Flight titleRef={titleRef} />
+      <AirDrop />
     </section>
   );
 }
