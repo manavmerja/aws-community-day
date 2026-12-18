@@ -32,8 +32,9 @@ float noise(vec3 x) {
 
 float shape(vec3 p) {
   float swell = noise(vec3(p.x * 0.55 + 4.0, p.z * 0.5, uTime * 0.025)) - 0.5;
-  // Higher at the sides, so the middle stays open for the text.
-  float top = uLevel + swell * 1.25 + p.x * p.x * 0.045;
+  // On wide screens the bank climbs to the right, away from the title.
+  float wide = smoothstep(1.0, 1.5, uResolution.x / uResolution.y);
+  float top = uLevel + swell * 1.25 + p.x * p.x * 0.04 + p.x * 0.2 * wide;
   return (top - p.y) * 1.75;
 }
 
